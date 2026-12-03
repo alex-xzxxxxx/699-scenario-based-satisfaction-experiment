@@ -6,8 +6,15 @@ else: no version, no file paths, no other run (D-009, blinding).
 
     python -m harness.judge --bundle evidence/<run_id>          # one run
     python -m harness.judge --all --out data/verdicts.jsonl     # every bundle
+    python -m harness.judge --all --out data/verdicts.jsonl --judgment 2
     python -m harness.judge --bundle evidence/<id> --dry-run    # build the
                                                                 # prompt, no call
+
+With `--out`, the run is resumable (D-011, D-017): a bundle that already has a
+usable verdict at this `--judgment` index is skipped, a recorded failure is
+attempted again, and an unrecoverable failure stops the run and reports how
+far it reached. Re-running the same command continues from there. `--redo`
+judges everything regardless.
 
 The prompt is logs/prompts/P-003.txt and is frozen at M5. This module never
 edits it, and never decides anything itself — it asks, parses and records.
@@ -36,16 +43,38 @@ ENDPOINT = ("https://generativelanguage.googleapis.com/v1beta/models/"
 
 RETRYABLE = {429: "quota", 503: "overloaded"}   # D-011
 MAX_TRIES = 5
+BACKOFF = (5, 15, 45, 120)      # D-017; 185 s across the four waits
 VERDICTS = {"satisfied", "not_satisfied", "uncertain"}
 
 
+class Unrecoverable(RuntimeError):
+    """A failure that will not clear by trying the next bundle.
+
+    Quota that does not lift, a sustained overload, or no response at all.
+    D-011 point 3 requires the run to stop cleanly and report how far it
+    reached, rather than spending the remaining calls on failures.
+    """
+
+
 def read_text_any(path: pathlib.Path) -> str:
-    """PowerShell writes UTF-16; tolerate it (W02)."""
+    """PowerShell writes UTF-16; tolerate it (W02).
+
+    The `utf-16` codec consumes the byte-order mark; `utf-16-le` does not and
+    leaves a U+FEFF at the front of the text, which is invisible and breaks
+    the first line of whatever reads it — a `.env` whose first line then no
+    longer starts with GEMINI_API_KEY, a JSONL whose first row no longer
+    parses. That was this function's behaviour until 3 December (D-017).
+
+    A file saved as UTF-16 with no mark decodes as UTF-8 without error,
+    because NUL is valid UTF-8, so it is detected by the NUL bytes instead.
+    """
     raw = path.read_bytes()
-    for bom, enc in ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"),
+    for bom, enc in ((b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"),
                      (b"\xef\xbb\xbf", "utf-8-sig")):
         if raw.startswith(bom):
             return raw.decode(enc)
+    if b"\x00" in raw[:64]:
+        return raw.decode("utf-16-be" if raw[0] == 0 else "utf-16-le")
     return raw.decode("utf-8")
 
 
@@ -116,13 +145,30 @@ def ask(prompt: str, key: str) -> tuple[dict, str]:
             with urllib.request.urlopen(req, timeout=120) as r:
                 body = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            if e.code in RETRYABLE and attempt < MAX_TRIES:
-                wait = 2 ** attempt
-                print(f"  {RETRYABLE[e.code]} ({e.code}); retrying in {wait}s",
-                      file=sys.stderr)
-                time.sleep(wait)
-                continue
-            raise
+            # HTTPError subclasses URLError, so this clause must stay above the
+            # transport one below or it will never be reached.
+            if e.code not in RETRYABLE:
+                raise
+            if attempt == MAX_TRIES:
+                raise Unrecoverable(
+                    f"{RETRYABLE[e.code]} ({e.code}) after {MAX_TRIES} attempts") from e
+            wait = BACKOFF[attempt - 1]
+            print(f"  {RETRYABLE[e.code]} ({e.code}); retrying in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+            continue
+        except (TimeoutError, urllib.error.URLError) as e:
+            # D-017: the call never reached a status. Retried like a 503; before
+            # D-017 this escaped the loop on the first occurrence and cost a
+            # verdict that a second attempt would have returned.
+            if attempt == MAX_TRIES:
+                raise Unrecoverable(
+                    f"no response after {MAX_TRIES} attempts ({type(e).__name__})") from e
+            wait = BACKOFF[attempt - 1]
+            print(f"  no response ({type(e).__name__}); retrying in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+            continue
         served = body.get("modelVersion", "")
         if served and served != MODEL:
             raise SystemExit(
@@ -133,11 +179,40 @@ def ask(prompt: str, key: str) -> tuple[dict, str]:
     raise RuntimeError(f"gave up after {MAX_TRIES} attempts; last reply: {last[:200]}")
 
 
+def already_done(path: str, judgment: int) -> set[str]:
+    """Run ids in `path` that already carry a usable verdict at this index.
+
+    D-011 point 1: the cache is keyed by run id *and* judgment index, because
+    each run is judged three times (C03). A row with `verdict: null` is a
+    recorded failure, not completed work, so it is not in this set and will be
+    attempted again.
+    """
+    p = pathlib.Path(path)
+    if not path or not p.exists():
+        return set()
+    done = set()
+    for line in read_text_any(p).splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue        # a half-written line from an interrupted run
+        if r.get("verdict") in VERDICTS and int(r.get("judgment", 1)) == judgment:
+            done.add(r.get("run_id"))
+    return done
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bundle", help="one evidence bundle directory")
     ap.add_argument("--all", action="store_true", help="every bundle under evidence/")
     ap.add_argument("--out", default="", help="append verdicts as JSONL")
+    ap.add_argument("--judgment", type=int, default=1,
+                    help="which of the three judgments this pass is (1, 2 or 3)")
+    ap.add_argument("--redo", action="store_true",
+                    help="judge again even where a usable verdict exists")
     ap.add_argument("--dry-run", action="store_true",
                     help="build the prompt and print it; make no call")
     a = ap.parse_args()
@@ -153,25 +228,55 @@ def main() -> int:
         print(build_prompt(bundles[0]))
         return 0
 
+    done = set() if a.redo else already_done(a.out, a.judgment)
+    todo = [b for b in bundles if b.name not in done]
+    if done:
+        print(f"resuming judgment {a.judgment}: {len(done)} already done, "
+              f"{len(todo)} to go", file=sys.stderr)
+
     key = api_key()
     out = open(a.out, "a", encoding="utf-8") if a.out else None
-    for b in bundles:
-        prompt = build_prompt(b)
-        try:
-            verdict, served = ask(prompt, key)
-            row = {"run_id": b.name, "verdict": verdict["verdict"],
-                   "evidence": verdict.get("evidence", []),
-                   "reason": verdict.get("reason", ""), "model_version": served}
-        except Exception as exc:  # noqa: BLE001
-            # A run with no usable verdict is excluded and counted, never read
-            # as satisfied (D-015).
-            row = {"run_id": b.name, "verdict": None, "error": f"{type(exc).__name__}: {exc}"}
-        print(f"{b.name}  {row.get('verdict') or 'NO VERDICT'}")
+    judged = 0
+    stopped = ""
+    try:
+        for b in todo:
+            prompt = build_prompt(b)
+            try:
+                verdict, served = ask(prompt, key)
+                row = {"run_id": b.name, "judgment": a.judgment,
+                       "verdict": verdict["verdict"],
+                       "evidence": verdict.get("evidence", []),
+                       "reason": verdict.get("reason", ""), "model_version": served}
+            except Unrecoverable as exc:
+                # D-011 point 3: stop the run rather than spending the rest of
+                # the quota on calls that will fail the same way.
+                row = {"run_id": b.name, "judgment": a.judgment, "verdict": None,
+                       "error": f"{type(exc).__name__}: {exc}"}
+                stopped = str(exc)
+            except Exception as exc:  # noqa: BLE001
+                # A run with no usable verdict is excluded and counted, never
+                # read as satisfied (D-015). This one is specific to the
+                # bundle, so the run carries on.
+                row = {"run_id": b.name, "judgment": a.judgment, "verdict": None,
+                       "error": f"{type(exc).__name__}: {exc}"}
+            print(f"{b.name}  {row.get('verdict') or 'NO VERDICT'}")
+            if out:
+                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                out.flush()
+            judged += row.get("verdict") is not None
+            if stopped:
+                break
+    finally:
         if out:
-            out.write(json.dumps(row, ensure_ascii=False) + "\n")
-            out.flush()
-    if out:
-        out.close()
+            out.close()
+
+    if stopped:
+        left = len(todo) - judged
+        print(f"\nStopped: {stopped}.\n"
+              f"  {judged} judged this pass, {left} still to do.\n"
+              f"  Run the same command again later; completed work is skipped.",
+              file=sys.stderr)
+        return 1
     return 0
 
 

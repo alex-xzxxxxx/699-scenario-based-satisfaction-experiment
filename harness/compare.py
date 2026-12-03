@@ -58,6 +58,14 @@ def load(path: str, label: str) -> dict[str, dict]:
             raise SystemExit(f"{path} line {n} is not valid JSON: {exc.msg}\n  {line[:120]}")
         if "run_id" not in r:
             raise SystemExit(f"{path} line {n} has no run_id:\n  {line[:120]}")
+        if r["run_id"] in rows:
+            # Each run is judged three times (C03, D-017), so a full judge file
+            # holds three rows per run. Keying by run id alone would silently
+            # keep the last. Saying so is T27's problem to solve properly.
+            print(f"warning: {path} has more than one row for run "
+                  f"{r['run_id']}; the last is used. A file with all three "
+                  f"judgments needs T27's per-judgment handling, not this.",
+                  file=sys.stderr)
         v = r.get("verdict")
         if v is not None and v not in VERDICTS:
             print(f"warning: {path} line {n} has verdict {v!r}, not one of "

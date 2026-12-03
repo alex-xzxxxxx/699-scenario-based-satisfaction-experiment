@@ -28,6 +28,7 @@ downstream of it.
 | D-014 | 2026-11-17 | 5 | Evidence records an allowlist of response headers; `network.jsonl` scrubbed | T14, T15, T24, T25; SES-13 | First judge run (T25) |
 | D-015 | 2026-11-17 | 5 | Scoring restated from proposal §3.7: ternary verdicts, per-source scores | T16, T20, T25–T28; EQ1–EQ4 | First judge run (T25) |
 | D-016 | 2026-11-19 | 5 | Use cases refined from 5 into 15; no behaviour or scenario changed | `use-cases.md`; report method | — |
+| D-017 | 2026-12-03 | 6 | D-011 implemented: judgment index, resume, transport retry, clean stop | T18, T25, T27; Week 7–8 pacing | First judge run (T25) |
 
 ---
 
@@ -549,7 +550,71 @@ most of Weeks 1–4 again, for a change the feedback did not require.
 **Affects:** `scenarios/use-cases.md` only; report §method (use-case count).
 **Cannot change after:** —
 
-## D-017 — <next decision>
+## D-017 — D-011 implemented, and four faults it did not anticipate
+**Date:** 2026-12-03
+**Decision:** `harness/judge.py` now does what D-011 committed it to do, and
+four behaviours are corrected:
+
+1. **Judgment index.** A verdict row carries `"judgment": n`. D-011 point 1
+   requires the cache to be keyed by run id *and* judgment index, because
+   every run is judged three times (C03). Neither existed before today.
+2. **Resume.** With `--out`, a bundle whose run id already has a usable
+   verdict at this index is skipped; a row recording a failure is attempted
+   again. Re-running the same command continues the pass. `--redo` overrides.
+3. **Transport failures are retried.** A call that never reaches a status —
+   a read timeout, a refused connection — is retried on the same backoff as a
+   503. Previously only `HTTPError` was caught, so a timeout escaped the retry
+   loop on its first occurrence and cost a verdict outright.
+4. **Backoff lengthened and the run stops cleanly.** 5/15/45/120 s rather than
+   2/4/8/16 s, 185 s across the four waits instead of 30 s. A failure that
+   does not clear in five attempts raises `Unrecoverable`, which records the
+   row, reports how far the pass reached and stops — D-011 point 3, which the
+   old code did not do: it continued to the next bundle and would have spent
+   the rest of the quota on calls failing the same way.
+
+**Reason:** the 3 December pilot. The first bundle returned a verdict after two
+503s. The second failed with `TimeoutError: The read operation timed out` and
+was recorded with no verdict, because the retry loop did not catch it. A later
+attempt then exhausted all five 503 retries inside 30 s. At 540 calls, a 2%
+timeout rate silently excludes about eleven runs; D-015 makes that safe rather
+than wrong, since an excluded run is never read as satisfied, but it is sample
+that was paid for and lost. None of this is new policy — D-011 settled it on
+8 November and it was not built.
+
+### The fifth fault: `read_text_any` did not strip the byte-order mark
+
+Decoding with `utf-16-le` keeps the U+FEFF; only the `utf-16` codec consumes
+it. So a UTF-16 file read by this function came back with an invisible
+character in front of its first line. The effects were exactly the two
+failures seen on 3 December: a `.env` whose first line no longer started with
+`GEMINI_API_KEY`, reported as "key is not set" though the key was present and
+correct; and a JSONL whose first row would not parse. A UTF-16 file saved
+without a mark is now detected by its NUL bytes as well, since it decodes as
+UTF-8 without error and fails the same way silently.
+
+This is the W02 trap that the function exists to absorb, and it did not. All
+five encodings a Windows editor produces are now covered by a check.
+
+### What this changes about the record format
+
+Verdict rows gain `judgment`. The pilot rows in `records/W06/pilot/` predate
+the field; a row without one is read as judgment 1. No experimental data
+exists yet, so nothing is discarded.
+
+`harness/compare.py` keys by run id and keeps the last row, which is correct
+for one judgment per run and wrong for three. It now warns when it sees more
+than one row for a run. Handling the three judgments properly — agreement
+within the judge as well as against the human reference — is T27's work and is
+not done here.
+
+**Still open (O5), unchanged from D-011:** the free-tier RPM and RPD for
+`gemini-3.6-flash`. Resumability makes a multi-day run survivable; it does not
+tell us how many days.
+
+**Affects:** T18, T25, T27; Week 7–8 pacing.
+**Cannot change after:** the first judge run of the main experiment (T25).
+
+## D-018 — <next decision>
 **Date:**
 **Decision:**
 **Reason:**
