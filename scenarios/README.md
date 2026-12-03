@@ -30,7 +30,7 @@ decision log and into the report's threats section.
 | Category | normal 14 · failure 11 · edge 9 · adversarial 9 · integration 4 |
 | Severity | critical 8 · high 15 · medium 19 · low 5 |
 | Requirements | 29 of 30; R27 has none, for the reason in W03 |
-| Steps | 363 across the library, 3 to 22 per scenario |
+| Steps | 365 across the library, 3 to 22 per scenario |
 
 Every one of the 47 was executed end to end against V0 before the freeze, so
 the library is known to run and not merely to validate. `validation.csv` was
