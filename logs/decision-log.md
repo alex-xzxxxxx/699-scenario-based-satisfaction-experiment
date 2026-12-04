@@ -29,6 +29,7 @@ downstream of it.
 | D-015 | 2026-11-17 | 5 | Scoring restated from proposal §3.7: ternary verdicts, per-source scores | T16, T20, T25–T28; EQ1–EQ4 | First judge run (T25) |
 | D-016 | 2026-11-19 | 5 | Use cases refined from 5 into 15; no behaviour or scenario changed | `use-cases.md`; report method | — |
 | D-017 | 2026-12-03 | 6 | D-011 implemented: judgment index, resume, transport retry, clean stop | T18, T25, T27; Week 7–8 pacing | First judge run (T25) |
+| D-018 | 2026-12-03 | 6 | Both judges get the same evidence; the network log now reaches the judge | T18, T19, T25–T27; SES-13; EQ2 | First judge run (T25) |
 
 ---
 
@@ -614,7 +615,59 @@ tell us how many days.
 **Affects:** T18, T25, T27; Week 7–8 pacing.
 **Cannot change after:** the first judge run of the main experiment (T25).
 
-## D-018 — <next decision>
+## D-018 — Both judges are given the same evidence
+**Date:** 2026-12-03
+**Decision:** Two changes, one principle: the LLM judge and the human
+reference must read the same thing, or EQ2 compares judgments made on
+different information.
+
+1. **`build_prompt` now sends `network.jsonl`.** It did not. It passed
+   `trace.json` alone, so the response headers D-014 added on 17 November
+   never reached the judge.
+2. **The human form (T19) shows exactly what the model is sent, by
+   default.** Screenshots and the console log are in the bundle and a person
+   may want them, so they are one click away — and opening them sets
+   `saw_extra_evidence` on the verdict, because a judgment made on more
+   evidence than the model received is a different judgment and the analysis
+   should be able to see which ones those were.
+
+**Reason for the first.** D-014 exists because SES-13 cannot be judged from
+behaviour alone: a page that was never stored and a page that was stored but
+not redrawn look identical from outside the browser, and only
+`Cache-Control` separates them. Its own entry says that without the header
+SES-13 would be "judged against evidence that could not contain its answer,
+in all four versions — a false negative built into the instrument". The
+collector was changed and the judge's input was not, so that false negative
+was still there, in all four versions, until today. `defects/registry.md`
+§V3 says D3-02 "is only visible because D-014 made the collector record
+response headers"; that was true of the evidence and false of the judge
+until this entry.
+
+Found while building T19, by reading what `build_prompt` actually assembles
+rather than what D-014 says it should. The lesson for the report is narrow
+and worth stating: a decision recorded in the log is not a decision
+implemented, and nothing in the process checked the difference.
+
+**Reason for the second.** D-009 fixes `trace.json` as what both judges
+receive and `trace.md` as the same content rendered for a person. Screenshots
+are in the bundle but in neither. Showing them by default would quietly give
+the human reference more to go on than the model, and EQ2 would then measure
+agreement between two readers of different evidence while reporting it as
+agreement about the runs. Parity is the default; a departure is one click and
+is recorded in the data.
+
+### What has to be re-checked before T25
+
+P-003 was validated on 20 November against the old `{TRACE}` content. The
+slot's content has changed, so the three-verdict check is repeated before the
+main run — three calls, recorded in `logs/prompt-log.md`. The prompt text
+itself is untouched and stays frozen at M5.
+
+**Affects:** T18, T19, T25, T26, T27; SES-13 and the R28 defect; EQ2, EQ3.
+**Cannot change after:** the first judge run of the main experiment (T25),
+with D-013, D-014 and D-017.
+
+## D-019 — <next decision>
 **Date:**
 **Decision:**
 **Reason:**

@@ -106,8 +106,24 @@ def build_prompt(bundle: pathlib.Path) -> str:
     ])
     # The Markdown rendering of the same trace is what a person reads (D-009);
     # the judge is given the JSON, so that both judges work from one artefact.
-    body = json.dumps({k: v for k, v in trace.items() if k != "scenario"},
-                      indent=1, ensure_ascii=False)
+    seen = {k: v for k, v in trace.items() if k != "scenario"}
+    # D-014 put an allowlist of response headers in network.jsonl so that SES-13
+    # and the R28 defect could be judged at all. Until 3 December that file was
+    # never sent: build_prompt passed trace.json alone, so the evidence D-014
+    # exists to provide did not reach the judge (D-018).
+    net = bundle / "network.jsonl"
+    if net.exists():
+        rows = []
+        for line in read_text_any(net).splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue        # a truncated last line, not evidence
+        if rows:
+            seen["network"] = rows
+    body = json.dumps(seen, indent=1, ensure_ascii=False)
     tpl = read_text_any(PROMPT)
     return tpl.replace("{SCENARIO}", scenario).replace("{TRACE}", body)
 

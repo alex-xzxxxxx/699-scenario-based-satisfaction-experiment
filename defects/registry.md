@@ -114,6 +114,8 @@ lever in the library, and an ordinary mistake.
 
 D3-02 is only visible because D-014 made the collector record response
 headers. Before that change this defect would have been invisible to the judge.
+The headers reached the evidence on 17 November but not the judge's input until
+D-018 corrected `build_prompt` on 3 December; no judged run existed in between.
 
 D3-03 is the case §4 is about: a cosmetic defect, low by Table 8, failing a
 high-severity scenario. Scoring weights the scenario; EQ1 compares against the
