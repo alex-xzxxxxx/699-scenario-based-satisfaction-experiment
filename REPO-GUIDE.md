@@ -39,6 +39,7 @@ of a decision.
 | `data/` | the run manifest and verdict files | **not committed** — holds the run-id → version map |
 | `logs/` | decision log and prompt log | why every choice was made, and every prompt sent to a model |
 | `records/` | one folder per week, W01… | the weekly submissions |
+| `demo/` | scripts for showing the project working | reusable: `demo/README.md` has the shape every demo takes |
 | `report/` | the final report | empty until Week 10 |
 
 **Why `evidence/` and `data/` are gitignored.** `data/run_manifest.jsonl` is the
@@ -63,8 +64,8 @@ app/REQUIREMENTS.md  ──(a model, in an isolated session)──>  app/  = V0
                                                 │           console.log, network.jsonl
                               ┌─────────────────┼─────────────────┐
                               ▼                 ▼                 ▼
-                   harness/judge.py      you, reading        app/tests_a/
-                   (+ logs/prompts/       trace.md           app/tests_b/
+                   harness/judge.py    harness/form.py      app/tests_a/
+                   (+ logs/prompts/     (you, in a browser)  app/tests_b/
                     P-003.txt)                │              (run separately)
                               │               │
                               ▼               ▼
@@ -160,6 +161,15 @@ everything before writing, and appends the run-id → version row to
 ### `judge.py` — asks the model
 
 Covered in §7.
+
+### `form.py` — the human judgment form (T19)
+
+Serves one bundle at a time on `127.0.0.1`, in a page built for reading, and
+appends the verdict to `data/human-verdicts.jsonl`. Never reads the manifest;
+orders runs by a hash of the run id so they do not arrive grouped by version;
+shows exactly what the model is sent, with screenshots and the console log one
+click away and that click recorded as `saw_extra_evidence` (D-018). Resumable,
+and `--pass 2` reopens everything for the T27 re-judgment.
 
 ### `compare.py` — puts two sets of verdicts side by side
 

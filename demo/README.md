@@ -1,0 +1,68 @@
+# Demos
+
+Scripts for showing this project working, to a supervisor, a class, or anyone
+who asks what it actually does. Kept here rather than under `records/` because
+a weekly record is a dated archive and these are meant to be run again.
+
+| Script | Scenario | Shows | Runs in |
+|---|---|---|---|
+| [`acc-01.md`](acc-01.md) | ACC-01, access control, critical | the whole pipeline on one scenario, with an arguable case | 8–10 min |
+
+---
+
+## The shape every demo of this project takes
+
+Four moves, and **the order is the method** rather than a convenience:
+
+| | Where | What |
+|---|---|---|
+| 1 | terminal | the harness runs the scenario against two builds and records what it saw |
+| 2 | browser | a person reads one bundle in the judgment form and records a verdict |
+| 3 | terminal | the model is asked the same question about the same bundle |
+| 4 | terminal | the two are compared, blind, and only then is the version revealed |
+
+Move 2 before move 3, because a human verdict written after seeing the model's
+measures nothing. Move 4 before the reveal, because the comparison has to be
+made on the evidence alone. A demo that does these in another order is
+demonstrating something the study does not claim.
+
+Three things are worth saying out loud in any demo, because they look like
+gaps and are choices:
+
+- **The runner decides nothing.** No pass, no fail. If it decided, the answer
+  would already be in the evidence both judges read.
+- **A missing verdict is excluded and counted, never read as satisfied**
+  (D-015). If a judge call fails during the demo, show it rather than hiding
+  it — it makes the point better than a clean run.
+- **The tool refuses to compute agreement on a handful of runs.** It prints
+  the comparison and then says the sample is too small.
+
+## Pre-flight
+
+Run through this the day before, not on the day.
+
+- [ ] On `feature/week01-v1`, working tree clean, `app/data/db.json` not modified
+- [ ] `npm --prefix app run reset` works and the server starts
+- [ ] `GEMINI_API_KEY` is set — check with one real judge call, not by looking at `.env`
+- [ ] P-003 still returns all three verdicts, if anything has changed about what
+      goes into its `{TRACE}` slot (D-018 is the last time that happened)
+- [ ] `data/` holds no leftover verdict files from a previous demo
+- [ ] The evidence bundles you intend to use exist, and you have their run ids
+- [ ] A recorded result is in the deck as a fallback
+
+## When it goes wrong
+
+Stop and move to the recorded result. Do not debug in front of the room — the
+failure modes seen so far are a free-tier 503 wave, a UTF-16 `.env`, and a
+branch left on `defect/v2` where `harness/judge.py` does not exist. None of
+them is quick to fix with people watching, and all of them look worse than
+they are.
+
+## Keeping a demo honest
+
+Never claim blinding the demo does not have. With two runs produced minutes
+apart by the person judging them, **blindness to version does not hold** —
+what holds is that the human verdict was written before the model was called.
+Say which is which. In the real T25/T26 run the bundles accumulate across all
+four builds and the form serves them in a shuffled order, and that is where
+version-blinding becomes real.
