@@ -147,6 +147,8 @@ def run_one(sc: scn.Scenario, page, base_url: str, version: str,
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario", help="one scenario id, e.g. ACC-01")
+    ap.add_argument("--use-case", default="",
+                    help="every scenario of one area, e.g. UC5 — the use_case\nfield frozen in the library, which names the area (D-016)")
     ap.add_argument("--all", action="store_true", help="run the whole library")
     ap.add_argument("--check", action="store_true",
                     help="validate the library and exit without running")
@@ -174,11 +176,23 @@ def main() -> int:
               "runs can be traced back after judging.")
         return 2
 
-    chosen = library if a.all else [s for s in library if s.id == a.scenario]
-    if not chosen:
-        print(f"no scenario with id {a.scenario!r}. "
-              f"Known: {', '.join(s.id for s in library)}")
-        return 2
+    if a.all:
+        chosen = library
+    elif a.use_case:
+        want = a.use_case.strip().upper()
+        chosen = [s for s in library if s.use_case.upper() == want]
+        if not chosen:
+            areas = sorted({s.use_case for s in library})
+            print(f"no scenario in use case {a.use_case!r}. Known: {', '.join(areas)}")
+            return 2
+        print(f"{a.use_case.upper()}: {len(chosen)} scenarios — "
+              f"{', '.join(s.id for s in chosen)}\n")
+    else:
+        chosen = [s for s in library if s.id == a.scenario]
+        if not chosen:
+            print(f"no scenario with id {a.scenario!r}. "
+                  f"Known: {', '.join(s.id for s in library)}")
+            return 2
 
     _, sync_playwright = _playwright()
     written = []

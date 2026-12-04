@@ -4,9 +4,13 @@ Scripts for showing this project working, to a supervisor, a class, or anyone
 who asks what it actually does. Kept here rather than under `records/` because
 a weekly record is a dated archive and these are meant to be run again.
 
-| Script | Scenario | Shows | Runs in |
+| Script | Covers | Shows | Runs in |
 |---|---|---|---|
-| [`acc-01.md`](acc-01.md) | ACC-01, access control, critical | the whole pipeline on one scenario, with an arguable case | 8–10 min |
+| [`uc5-access-control.md`](uc5-access-control.md) | UC5, 7 scenarios, V0 and V2 | the whole pipeline on a full use case: intended failures, changed-but-satisfied traces, and untouched ones | 15–20 min |
+| the same, `--scenario ACC-01` | one scenario, V0 and V2 | the same argument, one row per build | 5 min |
+
+The judging is not in those times: fourteen bundles is thirty to forty minutes
+of honest reading, and it is done the evening before, not live.
 
 ---
 

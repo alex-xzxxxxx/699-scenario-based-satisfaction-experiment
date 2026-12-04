@@ -31,6 +31,10 @@ VERDICTS = ("satisfied", "not_satisfied", "uncertain")
 SHORT = {"satisfied": "SAT", "not_satisfied": "NOT", "uncertain": "UNC"}
 LONG = {"satisfied": "Satisfied", "not_satisfied": "Not satisfied",
         "uncertain": "Uncertain"}
+# The bundle does not carry the use case, and adding it would change what the
+# judge is told about the scenario. The prefix is fixed and says the same thing.
+AREA = {"REG": "UC1", "SES": "UC2", "TSK": "UC3",
+        "LST": "UC4", "ACC": "UC5", "INT": "cross"}
 
 try:
     from harness.judge import read_text_any
@@ -273,6 +277,8 @@ No score is computed here; that is T20.</footer>
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario", default="", help="only runs of this scenario id")
+    ap.add_argument("--use-case", default="",
+                    help="only runs of one area, e.g. UC5 (from the scenario id prefix)")
     ap.add_argument("--judge", default="data/verdicts.jsonl")
     ap.add_argument("--human", default="data/human-verdicts.jsonl")
     ap.add_argument("--manifest", default="data/run_manifest.jsonl")
@@ -287,14 +293,20 @@ def main() -> int:
         raise SystemExit(
             f"No evidence bundles under {EVIDENCE}.\n"
             f"  Run the harness first: python -m harness.runner.runner --all --version V0")
-    if a.scenario:
+    if a.scenario or a.use_case:
         keep = []
         for b in found:
-            trace = json.loads((b / "trace.json").read_text(encoding="utf-8"))
-            if trace["scenario"]["id"].lower() == a.scenario.lower():
-                keep.append(b)
+            sc = json.loads((b / "trace.json").read_text(encoding="utf-8"))["scenario"]
+            if a.scenario and sc["id"].lower() != a.scenario.lower():
+                continue
+            area = AREA.get(sc["id"].split("-")[0].upper(), "")
+            if a.use_case and area.upper() != a.use_case.strip().upper():
+                continue
+            keep.append(b)
         if not keep:
-            raise SystemExit(f"No bundle for scenario {a.scenario}.")
+            raise SystemExit(
+                f"No bundle for {a.scenario or a.use_case}. "
+                f"Run it first, then build the report.")
         found = keep
 
     versions = {}
