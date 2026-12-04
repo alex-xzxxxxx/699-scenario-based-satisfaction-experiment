@@ -13,7 +13,7 @@ Four moves, in this order, because the order is the method:
 | 1 | terminal | the harness runs ACC-01 against two builds and records what it saw |
 | 2 | browser | I read one bundle in the judgment form and record a verdict |
 | 3 | terminal | the model is asked the same question about the same bundle |
-| 4 | terminal | the two are compared, blind, then the version is revealed |
+| 4 | terminal, then browser | the two are compared, blind, then the version is revealed |
 
 Move 2 comes before move 3 on purpose. My verdict is on disk, timestamped,
 before the model is called, so it cannot have been influenced by it.
@@ -154,7 +154,7 @@ do it invisibly.
 
 ---
 
-## 4. Compare — terminal
+## 4. Compare — terminal, then the page
 
 ```
 python -m harness.compare --judge data/verdicts.jsonl \
@@ -168,10 +168,21 @@ run               scenario  judge  human  agree
 2f3ba1bb81dd9cb9  ACC-01    SAT    SAT    yes
 ```
 
+Then the same thing on screen, which is the easier thing to talk over:
+
+```
+python -m harness.report                     # opens in a browser, marked BLIND
+```
+
+Every run on one page: the scenario, both verdicts side by side with the
+evidence each cited, and the steps underneath. The badge at the top says
+whether the manifest was read.
+
 Then, and only then, reveal which version each run was:
 
 ```
 python -m harness.compare --judge ... --human ... --reveal
+python -m harness.report --reveal --out report/revealed.html
 ```
 
 Four things to draw out:

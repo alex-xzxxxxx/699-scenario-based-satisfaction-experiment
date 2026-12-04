@@ -19,7 +19,12 @@ Four moves, and **the order is the method** rather than a convenience:
 | 1 | terminal | the harness runs the scenario against two builds and records what it saw |
 | 2 | browser | a person reads one bundle in the judgment form and records a verdict |
 | 3 | terminal | the model is asked the same question about the same bundle |
-| 4 | terminal | the two are compared, blind, and only then is the version revealed |
+| 4 | terminal, then browser | the two are compared, blind, and only then is the version revealed |
+
+Move 4 ends on `python -m harness.report`, which puts every run on one page — the
+scenario, each source's verdict with the evidence it cited, and the steps
+underneath. It reads the manifest only with `--reveal` and says on the page which
+of the two it did. It computes no score; that is T20.
 
 Move 2 before move 3, because a human verdict written after seeing the model's
 measures nothing. Move 4 before the reveal, because the comparison has to be
