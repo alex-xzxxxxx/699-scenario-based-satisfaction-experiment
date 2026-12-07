@@ -30,6 +30,8 @@ downstream of it.
 | D-016 | 2026-11-19 | 5 | Use cases refined from 5 into 15; no behaviour or scenario changed | `use-cases.md`; report method | — |
 | D-017 | 2026-12-03 | 6 | D-011 implemented: judgment index, resume, transport retry, clean stop | T18, T25, T27; Week 7–8 pacing | First judge run (T25) |
 | D-018 | 2026-12-03 | 6 | Both judges get the same evidence; the network log now reaches the judge | T18, T19, T25–T27; SES-13; EQ2 | First judge run (T25) |
+| D-019 | 2026-12-06 | 6 | How the T26 subset is drawn: seeded, scripted, ids only | T26, T27; EQ2, EQ3 | First run of T26 |
+| D-020 | 2026-12-06 | 6 | O5 closed — free tier is 20 calls a day; T25 runs pass 1 first | T25; EQ5; weeks 6–11 | — |
 
 ---
 
@@ -667,7 +669,93 @@ itself is untouched and stays frozen at M5.
 **Cannot change after:** the first judge run of the main experiment (T25),
 with D-013, D-014 and D-017.
 
-## D-019 — <next decision>
+## D-019 — How the T26 subset is drawn
+**Date:** 2026-12-06
+**Decision:** The ~25 runs of the human reference are drawn by
+`harness/subset.py`, seeded at **699**, in this order:
+
+1. **Four known-failing critical runs**, at random from all of them.
+2. **Four more critical runs** of any kind, reaching D-005's floor of eight.
+3. **The remainder round-robin across V0, V1, V2 and V3**, so no build is
+   absent and the subset cannot come out accidentally all one version.
+
+The script prints **run ids and nothing else**. `--audit` prints the
+composition — counts by version, severity and category, and whether each
+D-005 floor is met — and **prints no ids**, so the constraint can be verified
+without learning which build any run came from.
+
+**Reason.** D-005 fixed what the subset must contain and not how it is drawn.
+Two things follow from leaving that open, and both are avoidable.
+
+A subset chosen after any judge output exists is a subset chosen in sight of
+the answers, and EQ2's whole claim is that the human reference was formed
+independently. Fixing the procedure before the first judge call, in a commit
+with a date on it, is what makes that checkable rather than asserted.
+
+And selecting by severity and known-failing means reading
+`data/run_manifest.jsonl`, which is the only place the run-id to version map
+lives. A person who picks 25 rows out of that file by eye has read the map and
+can no longer judge those runs blind. The script reads it; the reviewer does
+not.
+
+**The known-failing set** is transcribed into the script from
+`defects/registry.md` §V1–V3 and checked on every run against the registry's
+own summary (10, 6, 8). A transcription slip raises rather than silently
+changing the draw.
+
+**Verification before judging:** run `--audit`, confirm both D-005 lines say
+PASS, and record the composition in `records/`. Do not open the manifest.
+
+**Affects:** T26, T27; EQ2, EQ3; D-005's sampling constraint.
+**Cannot change after:** the first run of T26. A re-draw after that is a new
+entry and a reported threat.
+
+## D-020 — O5 closed: the free tier is 20 calls a day
+**Date:** 2026-12-06
+**Decision:** O5, open since Week 1, is closed. `gemini-3.6-flash` on the free
+tier is **5 requests a minute and 20 requests a day**. T25 is therefore
+executed as **pass 1 over all 188 runs first**, and whether passes 2 and 3 run
+over all 188 or over a subset is decided in January against a rate measured on
+this project's own key — not against a third-party figure.
+
+**Reason.** 188 runs × 3 judgments = 564 calls. At 20 a day that is **29 days
+with no missed days**, which does not fit the weeks the plan allows for it.
+
+Pass 1 is required under every option that remains open, so it starts now and
+the decision that needs evidence waits until there is evidence. Nothing is
+foreclosed by starting.
+
+### What the figure rests on
+
+Google no longer publishes free-tier limits: the official rate-limits page has
+no free-tier table and refers the reader to AI Studio. Two independent
+readings dated September and October 2026 both give 20 RPD for this model id.
+They agree with this project's own Week 2 smoke test, recorded in D-011 — the
+quota stopped at "roughly twenty calls in one evening", and backing off 8 s
+then 16 s did not clear it, which is a daily cap behaving exactly as a daily
+cap.
+
+That is three sources agreeing, none of them authoritative. So the first week
+of T25 **measures the cap on this key** by running until it refuses and
+counting, and that number replaces this one here in a follow-up entry.
+
+### The options left open, recorded now so the choice is not invented later
+
+- **One judgment on all 188, three on the T26 subset** — 238 calls, 12 days.
+  EQ5 becomes a statement about 25 runs rather than 188, declared as a limit.
+- **Three on all 188** — 564 calls, 29 days, no slack, and it needs every day
+  of the December break.
+- **A different judge model.** The Flash-Lite ids show 500 RPD, but this
+  breaks D-010, needs P-003 re-validated, and swaps in a weaker judge, which
+  confounds the thing EQ2 and EQ3 measure. Recorded as considered and not
+  taken unless the others fail.
+- **Paying for Tier 1**, which §5.4's $0 budget excludes. A scope change, not
+  a technical one.
+
+**Affects:** T25, T26, T27; EQ5; the Week 6–11 schedule.
+**Still open:** whether EQ5 is measured over 188 runs or 25.
+
+## D-021 — <next decision>
 **Date:**
 **Decision:**
 **Reason:**
