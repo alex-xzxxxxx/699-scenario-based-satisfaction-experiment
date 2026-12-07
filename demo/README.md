@@ -25,6 +25,17 @@ Four moves, and **the order is the method** rather than a convenience:
 | 3 | terminal | the model is asked the same question about the same bundle |
 | 4 | terminal, then browser | the two are compared, blind, and only then is the version revealed |
 
+Showing the judging itself, rather than only its output:
+
+```
+python -m harness.form --export report/judgments.html
+```
+
+writes one static page holding every verdict already recorded — the scenario, the
+steps, and the form as it stood when each was submitted, with the chosen verdict,
+the evidence cited and the reasoning. No server, nothing clickable, nothing that
+can be changed by accident. It is the answer to "how does a human review this".
+
 Move 4 ends on `python -m harness.report`, which puts every run on one page — the
 scenario, each source's verdict with the evidence it cited, and the steps
 underneath. It reads the manifest only with `--reveal` and says on the page which

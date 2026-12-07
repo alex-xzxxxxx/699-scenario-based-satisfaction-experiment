@@ -158,6 +158,25 @@ button:disabled { background:#B6B2A4; cursor:not-allowed }
 .skip { color:var(--muted); font-size:14px; align-self:center }
 .done { text-align:center; padding:90px 20px }
 .done h1 { font-size:34px }
+
+/* --export: the same form, filled in and inert */
+.snap { border-top:2px solid var(--ink); margin-top:22px; padding-top:16px }
+.snap .inner { display:flex; gap:16px; align-items:flex-start; max-width:none }
+.snap .verd { padding-top:19px }
+.snap .ta { font:14px/1.5 "JetBrains Mono",Consolas,monospace; padding:9px 11px;
+            border:1px solid var(--line); background:#F7F7F4; white-space:pre-wrap;
+            min-height:58px; color:var(--ink) }
+.snap .verd span { opacity:.45 }
+.snap .verd .on span { opacity:1; border-color:var(--rust); background:#FBF2EA; color:var(--rust) }
+.snap textarea { background:#F7F7F4; color:var(--ink) }
+.snap .stamp { font-size:13px; color:var(--muted); margin:10px 0 0;
+               font-family:"JetBrains Mono",Consolas,monospace }
+.ex { max-width:1100px; margin:0 auto; padding:28px 24px 60px }
+.ex > h1 { font-size:30px; margin:0 0 6px }
+.ex > p.lead { color:var(--muted); font-size:15px; margin:0 0 30px }
+.run { border:1px solid var(--line); background:#fff; padding:22px 24px; margin-bottom:28px }
+.run > h2.rid { font-size:14px; letter-spacing:1.2px; color:var(--rust); margin:0 0 16px;
+                font-family:"JetBrains Mono",Consolas,monospace; text-transform:uppercase }
 """
 
 JS = """
@@ -287,6 +306,69 @@ def page(bundle: pathlib.Path, pass_n: int, n: int, total: int) -> str:
 <script>{JS}</script></body></html>"""
 
 
+def recorded(out: pathlib.Path) -> dict[str, dict]:
+    """The first usable verdict per run, as the report reads them."""
+    got: dict[str, dict] = {}
+    if not out.exists():
+        return got
+    for line in read_text_any(out).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if r.get("verdict") in VERDICTS:
+            got.setdefault(r.get("run_id", ""), r)
+    return got
+
+
+def snapshot(bundle: pathlib.Path, rec: dict) -> str:
+    """One run, as the form looked when the verdict was recorded. Inert."""
+    trace = json.loads((bundle / "trace.json").read_text(encoding="utf-8"))
+    sc = trace["scenario"]
+    verd = rec.get("verdict")
+    ev = "\n".join(rec.get("evidence") or [])
+    return f"""<div class="run"><h2 class="rid">run {esc(bundle.name)}</h2>
+<div class="card"><h2>The scenario</h2><h1>{esc(sc['id'])}</h1>
+<dl class="kv">
+<dt>Category</dt><dd>{esc(sc['category'])}</dd>
+<dt>Severity</dt><dd>{esc(sc['severity'])}</dd>
+<dt>Requirements</dt><dd>{esc(sc['requirements'])}</dd>
+<dt>User action</dt><dd>{esc(sc['user_action'])}</dd>
+</dl>
+<div class="expect"><b>Expected behaviour.</b> {esc(sc['expected_behaviour'])}</div></div>
+<div class="card"><h2>What happened — {len(trace.get('steps', []))} steps</h2>
+{render_steps(trace.get('steps', []))}
+<div class="text"><b>Final state.</b> {esc(trace.get('final_state', ''))}</div></div>
+<div class="snap"><div class="inner">
+<div class="verd">
+{''.join(f'<label class="{"on" if v == verd else ""}">'
+         f'<span>{LABEL[v]}</span></label>' for v in VERDICTS)}
+</div>
+<div class="fields">
+<div><label>Evidence I relied on</label><div class="ta">{esc(ev)}</div></div>
+<div><label>Why</label><div class="ta">{esc(rec.get("note", ""))}</div></div>
+</div></div>
+<p class="stamp">recorded {esc(rec.get("judged_at", "—"))}
+{" · screenshots or the console log were opened" if rec.get("saw_extra_evidence") else ""}</p>
+</div></div>"""
+
+
+def export_page(bundles: list[pathlib.Path], out: pathlib.Path, pass_n: int) -> str:
+    rec = recorded(out)
+    done = [b for b in bundles if b.name in rec]
+    body = "".join(snapshot(b, rec[b.name]) for b in done)
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Human judgments — pass {pass_n}</title><style>{CSS}</style></head><body>
+<div class="ex"><h1>Human judgment form — what I recorded</h1>
+<p class="lead">{len(done)} run(s), pass {pass_n}, read from
+<span class="mono">{esc(shown(out))}</span>. The version of the application is not shown here
+and was not shown while judging. Each verdict was written before the model was asked.</p>
+{body or '<p class="lead">No verdicts recorded yet.</p>'}</div></body></html>"""
+
+
 def done_page(pass_n: int, out: pathlib.Path) -> str:
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>Pass {pass_n} complete</title><style>{CSS}</style></head><body>
@@ -397,6 +479,8 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="stop after this many runs")
     ap.add_argument("--port", type=int, default=8900)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--export", default="",
+                    help="write the recorded judgments to one static page and stop")
     a = ap.parse_args()
 
     out = (ROOT / a.out) if not pathlib.Path(a.out).is_absolute() else pathlib.Path(a.out)
@@ -404,6 +488,17 @@ def main() -> int:
         raise SystemExit(
             f"No evidence bundles under {EVIDENCE}.\n"
             f"  Run the harness first: python -m harness.runner.runner --all --version V0")
+
+    if a.export:
+        every = sorted((p.parent for p in EVIDENCE.glob("*/trace.json")),
+                       key=lambda b: order_key(b.name, a.pass_n))
+        dest = pathlib.Path(a.export)
+        dest = dest if dest.is_absolute() else ROOT / dest
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(export_page(every, out, a.pass_n), encoding="utf-8")
+        n = len(recorded(out))
+        print(f"{n} recorded judgment(s) -> {shown(dest)}")
+        return 0
 
     Handler.state = State(a.pass_n, out, a.limit)
     if not Handler.state.total:
