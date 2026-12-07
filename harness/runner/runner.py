@@ -16,6 +16,7 @@ evidence bundle, because about 25 of these runs are judged blind.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import shutil
 import sys
 import traceback
@@ -29,6 +30,48 @@ from harness.runner import scenario as scn  # noqa: E402
 from harness.runner import steps as step_helpers  # noqa: E402
 
 DEFAULT_URL = "http://localhost:3000"
+
+# app/server.js is the only file the seeded defects touch, so its content
+# identifies the build. These are git blob hashes: each equals the output of
+#     git rev-parse <tag>:app/server.js
+# for tags v0, v1, v2 and v3, so they can be checked by hand at any time.
+#
+# --version is a label written into the manifest, not a selector: the git
+# checkout decides which build is actually running. If the two disagree,
+# nothing errors and every run in the batch is recorded against the wrong
+# build. That is the one mistake the harness cannot detect afterwards, so it
+# is detected before the first scenario instead.
+VERSION_FINGERPRINT = {
+    "V0": "0d71fcd3155bf75000528e3f778f92fe875a98b3",
+    "V1": "78f506cc38935f5db772a5fc7a7b713c0263552c",
+    "V2": "2523f4f1fe6db39cedceb1889256bbd30add3909",
+    "V3": "2ef754dc0c039d4a5caac948c47121a86f0c327d",
+}
+SERVER_JS = Path(__file__).resolve().parent.parent.parent / "app" / "server.js"
+
+
+def blob_hash(path: Path) -> str:
+    """Git's own object hash for a file, so the value is checkable with git."""
+    data = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def check_version(version: str) -> None:
+    """Refuse to run if the working tree is not the build that was declared."""
+    want = VERSION_FINGERPRINT.get(version)
+    if want is None or not SERVER_JS.exists():
+        return
+    got = blob_hash(SERVER_JS)
+    if got == want:
+        return
+    actual = next((v for v, h in VERSION_FINGERPRINT.items() if h == got), None)
+    raise SystemExit(
+        f"--version says {version}, but app/server.js is "
+        + (f"{actual}'s." if actual else "not any tagged build (edited, or mid-rebase).")
+        + f"\n  expected {want}\n  found    {got}\n"
+        f"  Check out the right build before running, or the whole batch is\n"
+        f"  recorded against the wrong version and nothing downstream can tell.\n"
+        f"  V0 is on feature/main-run; V1, V2 and V3 are on defect/v1, v2, v3.")
 
 # Response headers copied into the evidence. An allowlist, deliberately, not
 # every header: D-009 keeps a bundle small enough that 540 judge calls fit the
@@ -175,6 +218,9 @@ def main() -> int:
         print("--version is required: it is recorded in the manifest so that "
               "runs can be traced back after judging.")
         return 2
+
+    if not a.check:
+        check_version(a.version)
 
     if a.all:
         chosen = library
