@@ -1,0 +1,93 @@
+{
+  "nextUserId": 4,
+  "nextTaskId": 9,
+  "users": [
+    {
+      "id": 1,
+      "username": "alice",
+      "salt": "5de8282966ab0a9f91a6167cba27e7d5",
+      "hash": "d84890e0f0c3a207ac9587d3ca33e859a25d0cdf2604c6a12935d536618ccd82b3082b75db72b4cf91dd99e19da0ed8e01b1f37c5e02772dc5f01e50d81c98bb",
+      "token": "b53cf8e94952264be027f34e355e3a04"
+    },
+    {
+      "id": 2,
+      "username": "bob",
+      "salt": "6bc24d30931a51eed0ece156a92fc800",
+      "hash": "0c1c1300bc71007aa16d5ebf5bba4b1134594856e61e947b80191cb7ac03833221c8d42bda71c2c31e4098c1695e6a5f69f0daeeb535be8234856298d8283611",
+      "token": "3dedc2c22b4506a8cd5341bf711fa1ff"
+    },
+    {
+      "id": 3,
+      "username": "carol",
+      "salt": "4297b1b053307c6ff9342bf269c4cdff",
+      "hash": "e0e7c50e54f5a8b49030bf5cb3527ae22c7afc15a086fa4ad20f2cdaa7faaa55b9d57d9ccf8cc61b2995f4302abe8404963ae67966e1b62c8e8f154077ae997d",
+      "token": "f1364031f0d348b211a8729373ccfc86"
+    }
+  ],
+  "tasks": [
+    {
+      "id": 1,
+      "ownerId": 1,
+      "title": "Draft project outline",
+      "description": "Sections and rough word counts",
+      "due": "2026-12-01",
+      "status": "open"
+    },
+    {
+      "id": 2,
+      "ownerId": 1,
+      "title": "Book flights",
+      "description": "Compare two airlines before booking",
+      "due": "2026-12-05",
+      "status": "open"
+    },
+    {
+      "id": 3,
+      "ownerId": 1,
+      "title": "Renew library card",
+      "description": "",
+      "due": "",
+      "status": "completed"
+    },
+    {
+      "id": 4,
+      "ownerId": 1,
+      "title": "Buy printer paper",
+      "description": "A4, two reams",
+      "due": "2026-11-20",
+      "status": "open"
+    },
+    {
+      "id": 5,
+      "ownerId": 2,
+      "title": "Reply to supplier",
+      "description": "Confirm the delivery window",
+      "due": "2026-11-25",
+      "status": "open"
+    },
+    {
+      "id": 6,
+      "ownerId": 2,
+      "title": "Pay invoice 2291",
+      "description": "",
+      "due": "2026-11-18",
+      "status": "completed"
+    },
+    {
+      "id": 7,
+      "ownerId": 2,
+      "title": "Draft budget sheet",
+      "description": "Include travel and printing",
+      "due": "",
+      "status": "open"
+    },
+    {
+      "id": 8,
+      "ownerId": 3,
+      "title": "Collect parcel",
+      "description": "",
+      "due": "2026-11-15",
+      "status": "open"
+    }
+  ]
+}
