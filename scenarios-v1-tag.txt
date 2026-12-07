@@ -1,0 +1,23 @@
+Scenario library frozen — T12, C02
+
+47 scenarios, from 74 candidates. Validated against the Appendix B Table B4
+checklist at T11, with a recorded decision and reason for every candidate.
+
+  normal 14 · failure 11 · edge 9 · adversarial 9 · integration 4
+  critical 8 · high 15 · medium 19 · low 5
+  29 of 30 requirements; R27 has none, no route deletes a user
+  363 steps, 3 to 22 per scenario
+
+All 47 executed end to end against V0 before this tag, so the library is
+known to run, not only to validate.
+
+HOLDOUT. Nothing in scenarios/ has been shown to the implementation model.
+
+From this tag no scenario is added, removed or reworded. An unavoidable
+change is recorded in logs/decision-log.md and reported as a threat to
+validity.
+
+Frozen before T16 by design (D-012): seeded defects are chosen only after the
+library is closed, so that no scenario can have been written to catch a
+defect that was already known.
+
